@@ -1,249 +1,271 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
-<title>Flappy Custom</title>
-<style>
-body {
-  margin: 0;
-  text-align: center;
-  font-family: sans-serif;
-  background: #f0f0f0;
-}
-#fileInputs {
-  margin: 10px;
-}
-canvas {
-  background: skyblue;
-  display: block;
-  margin: 0 auto;
-}
-label {
-  margin: 0 10px;
-}
-button {
-  margin-left: 10px;
-  padding: 5px 10px;
-}
-</style>
+    <meta charset="UTF-8">
+    <title>Flappy Custom</title>
+    <style>
+        body { text-align: center; }
+        #gameContainer {
+            margin: auto;
+            position: relative;
+            width: 400px;
+        }
+        #fileInputs {
+            margin-bottom: 10px;
+        }
+        #fileInputs input {
+            margin: 5px;
+        }
+        #startBtn {
+            margin: 5px;
+        }
+        canvas {
+            border: 1px solid #000;
+        }
+        #scoreDisplay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: black;
+            font-size: 20px;
+        }
+    </style>
 </head>
 <body>
-<div id="fileInputs">
-  <label>Bird: <input type="file" id="birdInput" accept="image/*"></label>
-  <label>Background: <input type="file" id="bgInput" accept="image/*"></label>
-  <label>Pipes: <input type="file" id="pipeInput" accept="image/*"></label>
-  <button id="startBtn">Play</button>
-</div>
-<canvas id="gameCanvas" width="400" height="600"></canvas>
-<script>
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+    <h1>Flappy Custom</h1>
+    <div id="gameContainer">
+        <div id="fileInputs">
+            <input type="file" id="birdInput" accept="image/*">
+            <input type="file" id="bgInput" accept="image/*">
+            <input type="file" id="pipeInput" accept="image/*">
+            <button id="startBtn">Play</button>
+        </div>
+        <canvas id="canvas" width="400" height="600"></canvas>
+        <div id="scoreDisplay">Score: 0</div>
+    </div>
 
-// bird and game parameters
-let bird = { x: 80, y: canvas.height/2, width: 34, height: 24, vy: 0 };
-const gravity = 0.5;
-const lift = -8;
-let pipes = [];
-const pipeWidth = 60;
-const gap = 140;
-let frame = 0;
-let score = 0;
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const scoreDisplay = document.getElementById('scoreDisplay');
 
-// images flags
-let birdImgLoaded = false;
-let bgImgLoaded = false;
-let pipeImgLoaded = false;
+        let birdImg = new Image();
+        let bgImg = new Image();
+        let pipeImg = new Image();
+        let birdImgLoaded = false;
+        let bgImgLoaded = false;
+        let pipeImgLoaded = false;
 
-// images
-const birdImg = new Image();
-const bgImg = new Image();
-const pipeImg = new Image();
+        const bird = {
+            x: 50,
+            y: canvas.height / 2,
+            width: 30,
+            height: 30,
+            vy: 0
+        };
+        const gravity = 0.5;
+        const lift = -7;
 
-// load inputs
-document.getElementById('birdInput').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (file) {
-    birdImgLoaded = false;
-    const reader = new FileReader();
-    reader.onload = function(event) {
-      birdImg.onload = function() {
-        birdImgLoaded = true;
-      };
-      birdImg.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-});
-document.getElementById('bgInput').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (file) {
-    bgImgLoaded = false;
-    const reader = new FileReader();
-    reader.onload = function(event) {
-      bgImg.onload = function() {
-        bgImgLoaded = true;
-      };
-      bgImg.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-});
-document.getElementById('pipeInput').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (file) {
-    pipeImgLoaded = false;
-    const reader = new FileReader();
-    reader.onload = function(event) {
-      pipeImg.onload = function() {
-        pipeImgLoaded = true;
-      };
-      pipeImg.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-});
+        let pipes = [];
+        let frameCount = 0;
+        let score = 0;
+        let gameRunning = false;
+        let animationId = null;
 
-// start/pause control
-const startBtn = document.getElementById('startBtn');
-let gameRunning = false;
-let animationId = null;
+        // handle file inputs
+        document.getElementById('birdInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                birdImgLoaded = false;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    birdImg.onload = () => { birdImgLoaded = true; };
+                    birdImg.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
 
-startBtn.addEventListener('click', function() {
-  if (!gameRunning) {
-    // start or resume
-    gameRunning = true;
-    startBtn.textContent = 'Pause';
-    loop();
-  } else {
-    // pause
-    gameRunning = false;
-    startBtn.textContent = 'Play';
-    if (animationId) {
-      cancelAnimationFrame(animationId);
-    }
-  }
-});
+        document.getElementById('bgInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                bgImgLoaded = false;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    bgImg.onload = () => { bgImgLoaded = true; };
+                    bgImg.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
 
-// flap event
-function flap() {
-  bird.vy = lift;
-}
-document.addEventListener('keydown', function(e) {
-  if (e.code === 'Space') {
-    flap();
-  }
-});
-canvas.addEventListener('click', flap);
-canvas.addEventListener('touchstart', function(e) {
-  e.preventDefault();
-  flap();
-});
+        document.getElementById('pipeInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                pipeImgLoaded = false;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    pipeImg.onload = () => { pipeImgLoaded = true; };
+                    pipeImg.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
 
-// game functions
-function resetGame() {
-  bird.y = canvas.height / 2;
-  bird.vy = 0;
-  pipes = [];
-  frame = 0;
-  score = 0;
-}
+        // start/pause functionality
+        startBtn.addEventListener('click', (e) => {
+            // prevent click from propagating to canvas (flap)
+            e.stopPropagation();
+            if (!gameRunning) {
+                startGame();
+            } else {
+                pauseGame();
+            }
+        });
 
-function checkCollision(pipe) {
-  if (bird.x + bird.width > pipe.x && bird.x < pipe.x + pipeWidth) {
-    if (bird.y < pipe.top || bird.y + bird.height > pipe.top + gap) {
-      return true;
-    }
-  }
-  if (bird.y < 0 || bird.y + bird.height > canvas.height) {
-    return true;
-  }
-  return false;
-}
+        function startGame() {
+            gameRunning = true;
+            startBtn.textContent = 'Pause';
+            resetGame();
+            loop();
+        }
 
-function update() {
-  // physics
-  bird.vy += gravity;
-  bird.y += bird.vy;
+        function pauseGame() {
+            gameRunning = false;
+            startBtn.textContent = 'Play';
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        }
 
-  // spawn pipes
-  if (frame % 90 === 0) {
-    const minHeight = 50;
-    const maxHeight = canvas.height - gap - 50;
-    const topHeight = Math.random() * (maxHeight - minHeight) + minHeight;
-    pipes.push({ x: canvas.width, top: topHeight, scored: false });
-  }
+        function resetGame() {
+            bird.y = canvas.height / 2;
+            bird.vy = 0;
+            pipes = [];
+            frameCount = 0;
+            score = 0;
+            scoreDisplay.textContent = 'Score: 0';
+        }
 
-  // move pipes and scoring
-  for (let i = 0; i < pipes.length; i++) {
-    pipes[i].x -= 2;
-    if (!pipes[i].scored && pipes[i].x + pipeWidth < bird.x) {
-      score++;
-      pipes[i].scored = true;
-    }
-  }
-  pipes = pipes.filter(p => p.x + pipeWidth > 0);
+        function flap() {
+            if (!gameRunning) return;
+            bird.vy = lift;
+        }
 
-  // collisions
-  for (let i = 0; i < pipes.length; i++) {
-    if (checkCollision(pipes[i])) {
-      alert('Game Over! Score: ' + score);
-      resetGame();
-      gameRunning = false;
-      startBtn.textContent = 'Play';
-      return;
-    }
-  }
+        // event for flap using click/tap on canvas
+        canvas.addEventListener('click', () => {
+            flap();
+        });
 
-  draw();
-  frame++;
-}
+        // event for spacebar
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                flap();
+            }
+        });
 
-function draw() {
-  // background
-  if (bgImgLoaded) {
-    ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = '#87CEEB';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
+        function spawnPipe() {
+            const gap = 120;
+            const minHeight = 50;
+            const maxHeight = canvas.height - gap - minHeight;
+            const topHeight = Math.floor(Math.random() * (maxHeight - minHeight) + minHeight);
+            pipes.push({
+                x: canvas.width,
+                top: topHeight,
+                scored: false
+            });
+        }
 
-  // pipes
-  for (let i = 0; i < pipes.length; i++) {
-    const p = pipes[i];
-    if (pipeImgLoaded) {
-      ctx.drawImage(pipeImg, 0, 0, pipeImg.width, pipeImg.height,
-                    p.x, 0, pipeWidth, p.top);
-      ctx.drawImage(pipeImg, 0, 0, pipeImg.width, pipeImg.height,
-                    p.x, p.top + gap, pipeWidth, canvas.height - p.top - gap);
-    } else {
-      ctx.fillStyle = '#008000';
-      ctx.fillRect(p.x, 0, pipeWidth, p.top);
-      ctx.fillRect(p.x, p.top + gap, pipeWidth, canvas.height - p.top - gap);
-    }
-  }
+        function update() {
+            // physics
+            bird.vy += gravity;
+            bird.y += bird.vy;
 
-  // bird
-  if (birdImgLoaded) {
-    ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
-  } else {
-    ctx.fillStyle = '#FFD700';
-    ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
-  }
+            frameCount++;
+            if (frameCount % 90 === 0) {
+                spawnPipe();
+            }
 
-  // score
-  ctx.fillStyle = '#000';
-  ctx.font = '20px Arial';
-  ctx.fillText('Score: ' + score, 10, 25);
-}
+            // move pipes and check for scoring
+            for (let i = 0; i < pipes.length; i++) {
+                pipes[i].x -= 2;
+                // scoring
+                if (!pipes[i].scored && pipes[i].x + 40 < bird.x) {
+                    score++;
+                    pipes[i].scored = true;
+                    scoreDisplay.textContent = 'Score: ' + score;
+                }
+            }
 
-function loop() {
-  if (gameRunning) {
-    update();
-    animationId = requestAnimationFrame(loop);
-  }
-}
+            // remove off screen pipes
+            pipes = pipes.filter(p => p.x + 40 > 0);
 
-resetGame();
-</script>
+            // collision detection
+            for (const p of pipes) {
+                const pipeWidth = 40;
+                const gap = 120;
+                if (bird.x + bird.width > p.x && bird.x < p.x + pipeWidth) {
+                    if (bird.y < p.top || bird.y + bird.height > p.top + gap) {
+                        gameOver();
+                    }
+                }
+            }
+            if (bird.y <= 0 || bird.y + bird.height >= canvas.height) {
+                gameOver();
+            }
+        }
+
+        function draw() {
+            // draw background
+            if (bgImgLoaded) {
+                ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.fillStyle = '#87CEEB'; // sky blue
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            // draw pipes
+            for (const p of pipes) {
+                const pipeWidth = 40;
+                const gap = 120;
+                if (pipeImgLoaded) {
+                    // top pipe
+                    ctx.drawImage(pipeImg, p.x, 0, pipeWidth, p.top);
+                    // bottom pipe
+                    ctx.drawImage(pipeImg, p.x, p.top + gap, pipeWidth, canvas.height - (p.top + gap));
+                } else {
+                    ctx.fillStyle = 'green';
+                    ctx.fillRect(p.x, 0, pipeWidth, p.top);
+                    ctx.fillRect(p.x, p.top + gap, pipeWidth, canvas.height - (p.top + gap));
+                }
+            }
+
+            // draw bird
+            if (birdImgLoaded) {
+                ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+            } else {
+                ctx.fillStyle = 'yellow';
+                ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+            }
+        }
+
+        function loop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            animationId = requestAnimationFrame(loop);
+        }
+
+        function gameOver() {
+            pauseGame();
+            alert('Game Over! Your score: ' + score);
+            resetGame();
+        }
+
+        // initial draw for blank canvas
+        draw();
+    </script>
 </body>
 </html>
